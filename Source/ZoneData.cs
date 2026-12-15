@@ -66,6 +66,7 @@ namespace SmartFarming
             Scribe_Values.Look<bool>(ref noPettyJobs, "pettyJobs");
             Scribe_Values.Look<bool>(ref allowHarvest, "allowHarvest", true);
             Scribe_Values.Look<bool>(ref orchardAlignment, "orchardAlignment");
+            Scribe_Values.Look<bool>(ref isMerged, "isMerged");
         }
 
         public void Init(MapComponent_SmartFarming comp, Zone_Growing zone)
@@ -261,6 +262,7 @@ namespace SmartFarming
                 if (first == null)
                 {
                     first = otherZone.first;
+                    if (otherZone.second != null) otherZone.second.isMerged = true;
                     continue;
                 }
                 var workingList = new List<IntVec3>(otherZone.first.cells);
