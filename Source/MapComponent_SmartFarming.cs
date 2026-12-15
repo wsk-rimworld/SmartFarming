@@ -297,12 +297,9 @@ namespace SmartFarming
 				zoneData.minHarvestDayForNewlySown = CalculateDaysToHarvest(zone, zoneData, true);
 				CalculateYield(zone, zoneData);
 
-				//Sanity check on alwaysSow in case settings were changed
-				if(coldSowing && zoneData.sowMode == SowMode.Smart && zone.plantDefToGrow != null && !zone.plantDefToGrow.plant.dieIfLeafless && 
-					(zone.plantDefToGrow.plant.forceIsTree || zone.plantDefToGrow.plant.harvestTag == "Wood") )
-				{
-					zoneData.alwaysSow = true;
-				}
+				//Recomputed each pass so it clears when the crop or settings change
+				zoneData.alwaysSow = coldSowing && zoneData.sowMode == SowMode.Smart && zone.plantDefToGrow != null && !zone.plantDefToGrow.plant.dieIfLeafless &&
+					(zone.plantDefToGrow.plant.forceIsTree || zone.plantDefToGrow.plant.harvestTag == "Wood");
 			}
 		}
 
