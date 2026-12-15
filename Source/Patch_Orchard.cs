@@ -11,9 +11,11 @@ namespace SmartFarming
 	[HarmonyPatch(typeof(WorkGiver_GrowerSow), nameof(WorkGiver_GrowerSow.JobOnCell))]
 	static class Patch_WorkGiver_GrowerSow_JobOnCell
 	{
+		public static bool patched;
+
 		static bool Prepare()
 		{
-			return orchardAlignment;
+			return patched = orchardAlignment;
 		}
 
 		static Job Postfix(Job __result, Pawn pawn, IntVec3 c, bool forced = false)

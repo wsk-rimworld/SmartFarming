@@ -46,7 +46,6 @@ namespace SmartFarming
 			var buffer = processedFoodFactor.ToString();
 			Listing_Standard options = new Listing_Standard();
 			options.Begin(inRect);
-			options.CheckboxLabeled("SmartFarming.Settings.OldPatchMethod".Translate(), ref oldPatchMethod, "SmartFarming.Settings.OldPatchMethod.Desc".Translate());
 			options.CheckboxLabeled("SmartFarming.Settings.AutoHarvestNow".Translate(), ref autoHarvestNow, "SmartFarming.Settings.AutoHarvestNow.Desc".Translate());
 			options.CheckboxLabeled("SmartFarming.Settings.AutoCutBlighted".Translate(), ref autoCutBlighted, "SmartFarming.Settings.AutoCutBlighted.Desc".Translate());
 			options.CheckboxLabeled("SmartFarming.Settings.AutoCutDying".Translate(), ref autoCutDying, "SmartFarming.Settings.AutoCutDying.Desc".Translate());
@@ -107,12 +106,10 @@ namespace SmartFarming
 			Scribe_Values.Look(ref pettyJobs, "pettyJobs", 0.2f);
 			Scribe_Values.Look(ref allowHarvestOption, "allowHarvestOption");
 			Scribe_Values.Look(ref orchardAlignment, "orchardAlignment", true);
-			Scribe_Values.Look(ref oldPatchMethod, "oldPatchMethod", false);
 
 			base.ExposeData();
 		}
 
-		public static bool oldPatchMethod = false;
 		public static bool useAverageFertility, autoCutBlighted = true, autoCutDying = true, logging, coldSowing = true, autoHarvestNow = true, allowHarvestOption, orchardAlignment = true;
 		public static float processedFoodFactor = 1.8f, pettyJobs = 0.2f, minTempAllowed = -3f;
 	}

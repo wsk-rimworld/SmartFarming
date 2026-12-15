@@ -5,34 +5,24 @@ namespace SmartFarming;
 
 public class Utilities
 {
-    public static bool GrothSeasonNowPrefix(IntVec3 c, Map map, ThingDef plantDef)
+    // Stands in for PlantUtility.GrowthSeasonNow in WorkGiver_GrowerSow.JobOnCell.
+    public static bool SowSeasonNow(IntVec3 c, Map map, ThingDef plantDef)
     {
-        if (ModSettings_SmartFarming.oldPatchMethod) return true; // skip our logic on legacy patch mode
-        
-        Zone_Growing zone = map.zoneManager.zoneGrid[c.z * map.info.sizeInt.x + c.x] as Zone_Growing;
-        if (zone != null && Mod_SmartFarming.compCache.TryGetValue(map.uniqueID, out MapComponent_SmartFarming comp) && comp.growZoneRegistry.TryGetValue(zone.ID, out ZoneData zoneData))
+        if (map.zoneManager.ZoneAt(c) is Zone_Growing zone &&
+            Mod_SmartFarming.compCache.TryGetValue(map.uniqueID, out MapComponent_SmartFarming comp) &&
+            comp.growZoneRegistry.TryGetValue(zone.ID, out ZoneData zoneData))
         {
             switch (zoneData.sowMode)
             {
-                case ZoneData.SowMode.Smart:
-                {
-                    return zoneData.alwaysSow ? true : zoneData.minHarvestDayForNewlySown > -1;
-                }
-                case ZoneData.SowMode.Force:
-                {
-                    return true;
-                }
-                case ZoneData.SowMode.On:
-                {
-                    return true; //Vanilla handling
-                }
                 case ZoneData.SowMode.Off:
-                {
                     return false;
-                }
+                case ZoneData.SowMode.Force:
+                    return c.GetRoomOrAdjacent(map, RegionType.Set_All) != null;
+                case ZoneData.SowMode.Smart when !c.Roofed(map):
+                    return zoneData.alwaysSow || zoneData.minHarvestDayForNewlySown > -1;
             }
         }
-        return true;
+
+        return PlantUtility.GrowthSeasonNow(c, map, plantDef);
     }
-    
 }

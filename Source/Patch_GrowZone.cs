@@ -22,7 +22,7 @@ namespace SmartFarming
             //Pass along all other gizmos except vanilla sow, which we only identify via its hotkey...
             foreach (var value in values)
             {
-                if (((Command)value)?.hotKey == KeyBindingDefOf.Command_ItemForbid) continue;
+                if (value is Command command && command.hotKey == KeyBindingDefOf.Command_ItemForbid) continue;
                 yield return value;
             }
 
@@ -55,7 +55,7 @@ namespace SmartFarming
                 if (HarvestNowGizmo(__instance, map, crop)) yield return zoneData.harvestGizmo;
 
                 //Orchard align?
-                if (orchardAlignment && crop.plant.blockAdjacentSow) yield return zoneData.orchardGizmo;
+                if (Patch_WorkGiver_GrowerSow_JobOnCell.patched && crop.plant.blockAdjacentSow) yield return zoneData.orchardGizmo;
             }
         }
 
@@ -90,25 +90,27 @@ namespace SmartFarming
                 {
                     if (localData.sowMode > highestMode.sowMode) highestMode = localData;
                     if (localData.priority > highestPriority.priority) highestPriority = localData;
-                    basisZones.Add(new Pair<Zone_Growing, ZoneData>(growZone, zoneData));
+                    basisZones.Add(new Pair<Zone_Growing, ZoneData>(growZone, localData));
                 }
             }
 
-
+            // Every selected zone yields the same button and a grouped click runs each, so set a fixed target rather than cycling.
+            SowMode targetMode = NextSowMode(highestMode.sowMode);
+            ZoneData.Priority targetPriority =NextPriority(highestPriority.priority);
             yield return new Command_Action()
             {
-                defaultLabel = ("SmartFarming.Icon.SetAll".Translate() + highestMode.sowGizmo.defaultLabel.ToLower()),
-                defaultDesc = highestMode.sowGizmo.defaultDesc,
+                defaultLabel = "SmartFarming.Icon.SetAll".Translate() + ("SmartFarming.Icon." + targetMode).Translate().ToLower(),
+                defaultDesc = ("SmartFarming.Icon." + targetMode + ".Desc").Translate(),
                 hotKey = KeyBindingDefOf.Command_ItemForbid,
-                icon = basisZoneData.iconCache[highestMode.sowMode],
-                action = () => zoneData.SetSowModeMulti(comp, basisZones, highestMode.sowMode)
+                icon = basisZoneData.iconCache[targetMode],
+                action = () => SetSowModeMulti(comp, basisZones, targetMode)
             };
             yield return new Command_Action()
             {
-                defaultLabel = ("SmartFarming.Icon.SetAll".Translate() + highestPriority.priorityGizmo.defaultLabel.ToLower()),
-                defaultDesc = highestPriority.priorityGizmo.defaultDesc,
+                defaultLabel = "SmartFarming.Icon.SetAll".Translate() + ("SmartFarming.Icon." + targetPriority).Translate().ToLower(),
+                defaultDesc = "SmartFarming.Icon.Priority.Desc".Translate(),
                 icon = ResourceBank.iconPriority,
-                action = () => zoneData.SetPriorityMulti(basisZones, highestPriority.priority)
+                action = () => SetPriorityMulti(basisZones, targetPriority)
             };
             if (!basisZones.NullOrEmpty())
             {
@@ -125,99 +127,28 @@ namespace SmartFarming
         }
     }
 
-
-    // Old patch nolonger works due to missing isSowing
-
-    //This controls whether or not pawns will skip sow jobs based on the seasonable allowance
-
-    [HarmonyPatch(typeof(PlantUtility), nameof(PlantUtility.GrowthSeasonNow), new[] { typeof(IntVec3), typeof(Map), typeof(ThingDef) })]
-    [HarmonyPriority(HarmonyLib.Priority.Last)]
-    static class Patch_GrowthSeasonNow
-    {
-        static bool Prefix(ref bool __result, Map map, IntVec3 c, ThingDef plantDef)
-        {
-            if (oldPatchMethod)
-            {
-                Zone_Growing zone = map.zoneManager.zoneGrid[c.z * map.info.sizeInt.x + c.x] as Zone_Growing;
-                if (zone != null && compCache.TryGetValue(map.uniqueID, out MapComponent_SmartFarming comp) && comp.growZoneRegistry.TryGetValue(zone.ID, out ZoneData zoneData))
-                {
-                    var validPlant = map.thingGrid.ThingAt(c, plantDef) != null;
-
-                    switch (zoneData.sowMode)
-                    {
-                        case SowMode.Smart:
-                        {
-                            __result = !validPlant && (zoneData.alwaysSow ? true : zoneData.minHarvestDayForNewlySown > -1);
-                            return false;
-                        }
-                        case SowMode.Force:
-                        {
-                            __result = !validPlant;
-                            return false;
-                        }
-                        case SowMode.On:
-                        {
-                            return true; //Vanilla handling we dont care
-                        }
-                        case SowMode.Off:
-                        {
-                            __result = false;
-                            return false;
-                        }
-                    }
-                }
-            }
-
-
-            return true;
-        }
-    }
-
-    // Transpiler to replace the above patch
     [HarmonyPatch(typeof(WorkGiver_GrowerSow), nameof(WorkGiver_GrowerSow.JobOnCell))]
-    [HarmonyPriority(HarmonyLib.Priority.Last)]
     static class Patch_WorkGiver_GrowerSow
     {
-        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        static readonly MethodInfo growthSeasonNow = AccessTools.Method(typeof(PlantUtility), nameof(PlantUtility.GrowthSeasonNow), new[] { typeof(IntVec3), typeof(Map), typeof(ThingDef) });
+        static readonly MethodInfo sowSeasonNow = AccessTools.Method(typeof(Utilities), nameof(Utilities.SowSeasonNow));
+
+        // Swaps both GrowthSeasonNow(c, map, plant) calls (RimWorld/WorkGiver_GrowerSow.cs:53, :158) for SowSeasonNow, so the zone's sow mode decides.
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
         {
-            var original = new List<CodeInstruction>(instructions);
-            bool ran = false;
-            bool next = false;
-            const int length = 4; // how far from the final in the method to the first ldarg are we
-
-
-            var watchedMethod = AccessTools.Method(typeof(PlantUtility), nameof(PlantUtility.GrowthSeasonNow), new[] { typeof(IntVec3), typeof(Verse.Map), typeof(Verse.ThingDef) });
-            var prefixMethod = AccessTools.Method(typeof(Utilities), nameof(Utilities.GrothSeasonNowPrefix));
-
-            for (var i = 0; i < original.Count; i++)
+            var matcher = new CodeMatcher(instructions);
+            int swapped = 0;
+            while (matcher.MatchStartForward(new CodeMatch(i => i.Calls(growthSeasonNow))).IsValid)
             {
-                var inst = original[i];
-                if (!ran)
-                {
-                    if (next)
-                    {
-
-                        
-                        yield return (new CodeInstruction(OpCodes.Call, prefixMethod));
-                        yield return (original[i]);
-
-                        // should be the first ldarg for this method
-                        for (int i2 = i - length; i2 < i; i2++)
-                            yield return (original[i2]);
-                        ran = true;
-                    }
-                    else if (inst.opcode == OpCodes.Call && inst.operand is MethodInfo mi && mi == watchedMethod)
-                    {
-                        next = true;
-                        continue;
-                    }
-                }
-
-                yield return inst;
+                matcher.SetOperandAndAdvance(sowSeasonNow);
+                swapped++;
             }
+
+            if (swapped == 0)
+                Log.Warning($"[Smart Farming] No season check found in {original.DeclaringType?.Name}.{original.Name}; sow modes won't apply. Another mod may have replaced it.");
+            return matcher.InstructionEnumeration();
         }
     }
-
 
     //This adds information to the inspector window
     [HarmonyPatch(typeof(Zone_Growing), nameof(Zone_Growing.GetInspectString))]

@@ -66,6 +66,7 @@ namespace SmartFarming
             Scribe_Values.Look<bool>(ref noPettyJobs, "pettyJobs");
             Scribe_Values.Look<bool>(ref allowHarvest, "allowHarvest", true);
             Scribe_Values.Look<bool>(ref orchardAlignment, "orchardAlignment");
+            Scribe_Values.Look<bool>(ref isMerged, "isMerged");
         }
 
         public void Init(MapComponent_SmartFarming comp, Zone_Growing zone)
@@ -146,54 +147,38 @@ namespace SmartFarming
             UpdateGizmos();
         }
 
-        private static void SetSowModeMulti(List<Pair<Zone_Growing, ZoneData>> growing, SowMode mode, bool allow)
+        public static SowMode NextSowMode(SowMode mode) => mode switch
         {
-            foreach (var v in growing)
-                if (v.first != null && v.second != null)
-                {
-                    v.first.allowSow = allow;
-                    v.second.sowMode = mode;
-                    v.second.UpdateGizmos();
-                }
-        }
+            SowMode.On => SowMode.Smart,
+            SowMode.Smart => SowMode.Force,
+            SowMode.Force => SowMode.Off,
+            _ => SowMode.On
+        };
 
-        public void SetSowModeMulti(MapComponent_SmartFarming comp, List<Pair<Zone_Growing, ZoneData>> toChange, SowMode? hardSet = null)
+        public static Priority NextPriority(Priority priority) => priority != Priority.Critical ? priority + 1 : Priority.Low;
+
+        public static void SetSowModeMulti(MapComponent_SmartFarming comp, List<Pair<Zone_Growing, ZoneData>> zones, SowMode mode)
         {
             SoundDefOf.Click.PlayOneShotOnCamera(null);
-            if (hardSet != null) sowMode = hardSet.Value;
-            switch (sowMode)
+            foreach (var v in zones)
             {
-                case SowMode.Force:
-                    SetSowModeMulti(toChange, SowMode.Off, false);
-                    break;
-                case SowMode.On:
-                    SetSowModeMulti(toChange, SowMode.Smart, true);
-                    foreach (var v in toChange)
-                        comp.CalculateAll(v.first);
-                    break;
-                case SowMode.Smart:
-                    SetSowModeMulti(toChange, SowMode.Force, true);
-                    break;
-                default:
-                    SetSowModeMulti(toChange, SowMode.On, true);
-                    break;
+                if (v.first == null || v.second == null) continue;
+                v.second.sowMode = mode;
+                v.first.allowSow = mode != SowMode.Off;
+                v.second.UpdateGizmos();
+                if (mode == SowMode.Smart) comp.CalculateAll(v.first);
             }
         }
 
-        private static void SetPriorityMulti(List<Pair<Zone_Growing, ZoneData>>  data, Priority priority)
+        public static void SetPriorityMulti(List<Pair<Zone_Growing, ZoneData>> zones, Priority priority)
         {
-            foreach (var v in data)
-                if (v.second != null)
-                {
-                    v.second.priority = priority;
-                    v.second.UpdateGizmos();
-                }
-        }
-
-        public void SetPriorityMulti(List<Pair<Zone_Growing, ZoneData>>  toChange, Priority? hardSet = null)
-        {
-            priority = priority != Priority.Critical ? ++priority : Priority.Low;
-            SetPriorityMulti(toChange, priority);
+            SoundDefOf.Click.PlayOneShotOnCamera(null);
+            foreach (var v in zones)
+            {
+                if (v.second == null) continue;
+                v.second.priority = priority;
+                v.second.UpdateGizmos();
+            }
         }
 
         public void SwitchPriority(Priority? hardSet = null)
@@ -261,6 +246,7 @@ namespace SmartFarming
                 if (first == null)
                 {
                     first = otherZone.first;
+                    if (otherZone.second != null) otherZone.second.isMerged = true;
                     continue;
                 }
                 var workingList = new List<IntVec3>(otherZone.first.cells);
