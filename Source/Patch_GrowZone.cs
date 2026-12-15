@@ -55,7 +55,7 @@ namespace SmartFarming
                 if (HarvestNowGizmo(__instance, map, crop)) yield return zoneData.harvestGizmo;
 
                 //Orchard align?
-                if (orchardAlignment && crop.plant.blockAdjacentSow) yield return zoneData.orchardGizmo;
+                if (Patch_WorkGiver_GrowerSow_JobOnCell.patched && crop.plant.blockAdjacentSow) yield return zoneData.orchardGizmo;
             }
         }
 
