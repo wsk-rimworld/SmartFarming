@@ -341,35 +341,24 @@ namespace SmartFarming
 			return result;
 		}
 
-		public static void DrawFieldEdges(List<IntVec3> cells, Zone zone)
+		//Draws a selected grow zone's outline in its priority color; false leaves Normal zones to vanilla
+		public static bool DrawPriorityEdges(Zone_Growing zone)
 		{
-			if (zone is Zone_Growing gZone && 
-				compCache.TryGetValue(Find.CurrentMap?.uniqueID ?? -1, out MapComponent_SmartFarming mapComp) && 
-				mapComp.growZoneRegistry.TryGetValue(gZone.ID, out ZoneData zoneData))
+			if (!compCache.TryGetValue(zone.Map?.uniqueID ?? -1, out MapComponent_SmartFarming mapComp) ||
+				!mapComp.growZoneRegistry.TryGetValue(zone.ID, out ZoneData zoneData)) return false;
+
+			UnityEngine.Color color;
+			switch (zoneData.priority)
 			{
-				UnityEngine.Color color;
-				switch (zoneData.priority)
-				{
-					case SmartFarming.ZoneData.Priority.Low: {
-						color = ResourceBank.grey; break;
-					}
-					case SmartFarming.ZoneData.Priority.Preferred: {
-						color = ResourceBank.green; break;
-					}
-					case SmartFarming.ZoneData.Priority.Important: {
-						color = ResourceBank.yellow; break;
-					}
-					case SmartFarming.ZoneData.Priority.Critical: {
-						color = ResourceBank.red; break;
-					}
-					default: {
-						color = ResourceBank.white; break;
-					}
-				}
-				
-				GenDraw.DrawFieldEdges(cells, color, null, renderQueue:2900);
+				case ZoneData.Priority.Low: color = ResourceBank.grey; break;
+				case ZoneData.Priority.Preferred: color = ResourceBank.green; break;
+				case ZoneData.Priority.Important: color = ResourceBank.yellow; break;
+				case ZoneData.Priority.Critical: color = ResourceBank.red; break;
+				default: return false;
 			}
-			GenDraw.DrawFieldEdges(cells, renderQueue:2900);
+
+			GenDraw.DrawFieldEdges(zone.Cells, color, null, renderQueue: 2900);
+			return true;
 		}
 	}
 }

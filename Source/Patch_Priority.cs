@@ -46,28 +46,6 @@ namespace SmartFarming
 	[HarmonyPatch(typeof(SelectionDrawer), nameof(SelectionDrawer.DrawSelectionBracketFor))]
 	public static class Patch_DrawSelectionBracketFor
 	{
-		static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-        {
-			bool ran = false;
-			int skipOriginal = 0;
-			var method = AccessTools.Property(typeof(Zone), nameof(Zone.Cells)).GetGetMethod();
-			foreach (var code in instructions)
-			{
-				if (ran && skipOriginal != 2)
-				{
-					skipOriginal += 1;
-					continue;
-				}
-				yield return code;
-				if (!ran && code.opcode == OpCodes.Callvirt && code.OperandIs(method))
-                {
-                    yield return new CodeInstruction(OpCodes.Ldloc_0);
-					yield return new CodeInstruction(OpCodes.Call, typeof(MapComponent_SmartFarming).GetMethod(nameof(MapComponent_SmartFarming.DrawFieldEdges)));
-
-                    ran = true;
-                }
-			}
-			if (!ran) Log.Warning("[Smart Farming] Transpiler could not find target for field edge drawer. There may be a mod conflict, or RimWorld updated?");
-        }
+		static bool Prefix(object obj) => !(obj is Zone_Growing zone && MapComponent_SmartFarming.DrawPriorityEdges(zone));
 	}
 }
