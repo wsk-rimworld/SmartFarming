@@ -90,25 +90,27 @@ namespace SmartFarming
                 {
                     if (localData.sowMode > highestMode.sowMode) highestMode = localData;
                     if (localData.priority > highestPriority.priority) highestPriority = localData;
-                    basisZones.Add(new Pair<Zone_Growing, ZoneData>(growZone, zoneData));
+                    basisZones.Add(new Pair<Zone_Growing, ZoneData>(growZone, localData));
                 }
             }
 
-
+            // Every selected zone yields the same button and a grouped click runs each, so set a fixed target rather than cycling.
+            SowMode targetMode = NextSowMode(highestMode.sowMode);
+            ZoneData.Priority targetPriority =NextPriority(highestPriority.priority);
             yield return new Command_Action()
             {
-                defaultLabel = ("SmartFarming.Icon.SetAll".Translate() + highestMode.sowGizmo.defaultLabel.ToLower()),
-                defaultDesc = highestMode.sowGizmo.defaultDesc,
+                defaultLabel = "SmartFarming.Icon.SetAll".Translate() + ("SmartFarming.Icon." + targetMode).Translate().ToLower(),
+                defaultDesc = ("SmartFarming.Icon." + targetMode + ".Desc").Translate(),
                 hotKey = KeyBindingDefOf.Command_ItemForbid,
-                icon = basisZoneData.iconCache[highestMode.sowMode],
-                action = () => zoneData.SetSowModeMulti(comp, basisZones, highestMode.sowMode)
+                icon = basisZoneData.iconCache[targetMode],
+                action = () => SetSowModeMulti(comp, basisZones, targetMode)
             };
             yield return new Command_Action()
             {
-                defaultLabel = ("SmartFarming.Icon.SetAll".Translate() + highestPriority.priorityGizmo.defaultLabel.ToLower()),
-                defaultDesc = highestPriority.priorityGizmo.defaultDesc,
+                defaultLabel = "SmartFarming.Icon.SetAll".Translate() + ("SmartFarming.Icon." + targetPriority).Translate().ToLower(),
+                defaultDesc = "SmartFarming.Icon.Priority.Desc".Translate(),
                 icon = ResourceBank.iconPriority,
-                action = () => zoneData.SetPriorityMulti(basisZones, highestPriority.priority)
+                action = () => SetPriorityMulti(basisZones, targetPriority)
             };
             if (!basisZones.NullOrEmpty())
             {
