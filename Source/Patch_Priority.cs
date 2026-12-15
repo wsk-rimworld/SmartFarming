@@ -27,8 +27,9 @@ namespace SmartFarming
 			if (!agriWorkTypes.Contains(__instance.def.index)) return __result;
 
 			Map map = pawn.Map;
-			var zone = map.zoneManager.zoneGrid[t.cellInt.z * map.info.sizeInt.x + t.cellInt.x] as Zone_Growing;
-			
+			if (map == null || !t.Cell.InBounds(map)) return __result;
+			var zone = map.zoneManager.ZoneAt(t.Cell) as Zone_Growing;
+
 			if (zone == null) 
 			{
 				return 2f; //This would be a hydroponic

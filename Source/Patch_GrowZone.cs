@@ -22,7 +22,7 @@ namespace SmartFarming
             //Pass along all other gizmos except vanilla sow, which we only identify via its hotkey...
             foreach (var value in values)
             {
-                if (((Command)value)?.hotKey == KeyBindingDefOf.Command_ItemForbid) continue;
+                if (value is Command command && command.hotKey == KeyBindingDefOf.Command_ItemForbid) continue;
                 yield return value;
             }
 
