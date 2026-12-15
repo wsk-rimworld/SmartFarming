@@ -28,7 +28,7 @@ namespace SmartFarming
 		public Mod_SmartFarming(ModContentPack content) : base(content)
 		{
 			base.GetSettings<ModSettings_SmartFarming>();
-			new Harmony("owlchemist.smartfarming").PatchAll();
+			new Harmony("owlchemist.smartfarming").PatchAll(typeof(Mod_SmartFarming).Assembly);
 		}
 
 		public override void DoSettingsWindowContents(Rect inRect)

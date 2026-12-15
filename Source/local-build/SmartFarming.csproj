@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Workspace build overlay: compiles the Workshop source tree for RimWorld 1.7 against the workspace refs. -->
+  <PropertyGroup>
+    <AssemblyName>SmartFarming</AssemblyName>
+    <RootNamespace>SmartFarming</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UpstreamSource>..\</UpstreamSource>
+    <ModStageExclude>$(ModRoot)1.3\**;$(ModRoot)1.4\**;$(ModRoot)1.5\**;$(ModRoot)1.6\**</ModStageExclude>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(UpstreamSource)*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
+    <Publicize Include="Assembly-CSharp" />
+  </ItemGroup>
+</Project>
