@@ -15,6 +15,7 @@ namespace SmartFarming
 		public Dictionary<int, ZoneData> growZoneRegistry = new Dictionary<int, ZoneData>();
 		public float tempOffsetCache, latitude, longitudeTuning, baseTemperature, worldAverage, sunLow, sunHigh;
 		List<string> report = new List<string>();
+		bool constantClimate;
 		RimWorld.Planet.World world;
 
 		public MapComponent_SmartFarming(Map map) : base(map){}
@@ -38,18 +39,29 @@ namespace SmartFarming
 			
 
 			//Cache some frequently used getters that don't change
-			latitude = Find.WorldGrid.LongLatOf(map.Tile).x;
 			world = Find.World;
-			tile = map.Tile;
 			worldAverage = Season.Winter.GetMiddleTwelfth(0f).GetBeginningYearPct();
-			float latitudeAb = System.Math.Abs(latitude);
-			int tmp = (int)(30000f * (latitudeAb > 90f ? 90f / latitudeAb : latitudeAb / 90f));
-			sunrise = 15000 + tmp;
-			sunset = 47500 + tmp;
+			//Pocket and space maps have one fixed temperature, so the forecast is flat
+			constantClimate = map.IsPocketMap || map.Biome.constantOutdoorTemperature.HasValue;
+			if (constantClimate)
+			{
+				tile = -1;
+				sunrise = 15000;
+				sunset = 47500;
+			}
+			else
+			{
+				latitude = Find.WorldGrid.LongLatOf(map.Tile).x;
+				tile = map.Tile;
+				float latitudeAb = System.Math.Abs(latitude);
+				int tmp = (int)(30000f * (latitudeAb > 90f ? 90f / latitudeAb : latitudeAb / 90f));
+				sunrise = 15000 + tmp;
+				sunset = 47500 + tmp;
 
-			//Cache longitude tuning
-			if (world.grid.LongLatOf(map.Tile).y >= 0f) longitudeTuning = TemperatureTuning.SeasonalTempVariationCurve.Evaluate(world.grid.DistanceFromEquatorNormalized(tile));
-			else longitudeTuning = -TemperatureTuning.SeasonalTempVariationCurve.Evaluate(world.grid.DistanceFromEquatorNormalized(tile));
+				//Cache longitude tuning
+				if (world.grid.LongLatOf(map.Tile).y >= 0f) longitudeTuning = TemperatureTuning.SeasonalTempVariationCurve.Evaluate(world.grid.DistanceFromEquatorNormalized(map.Tile));
+				else longitudeTuning = -TemperatureTuning.SeasonalTempVariationCurve.Evaluate(world.grid.DistanceFromEquatorNormalized(map.Tile));
+			}
 
 			//Add placeholder registy if missing
 			if (growZoneRegistry == null) growZoneRegistry = new Dictionary<int, ZoneData>();
@@ -308,9 +320,17 @@ namespace SmartFarming
 
 		void UpdateCommonCache()
 		{
-			if(map?.gameConditionManager != null) tempOffsetCache = map.gameConditionManager.AggregateTemperatureOffset();
 			currentDay = GenDate.DayOfYear(Current.gameInt.tickManager.TicksAbs, latitude);
-			if(tile != -1 && world?.grid?[tile] != null) baseTemperature = world.grid[tile].temperature;
+			if (constantClimate)
+			{
+				tempOffsetCache = 0f;
+				baseTemperature = map.mapTemperature.OutdoorTemp;
+				sunLow = sunHigh = 0f;
+				hour = GenDate.HourOfDay(Current.gameInt.tickManager.ticksGameInt, latitude);
+				return;
+			}
+			if(map?.gameConditionManager != null) tempOffsetCache = map.gameConditionManager.AggregateTemperatureOffset();
+			if(tile != -1) baseTemperature = map.TileInfo.temperature;
 			sunLow = (float)System.Math.Cos(6.2831855f * (GenDate.DayPercent((long)(currentDay * 60000) + sunrise, latitude) + 0.32f)) * 7f;
 			sunHigh = (float)System.Math.Cos(6.2831855f * (GenDate.DayPercent((long)(currentDay * 60000) + sunset, latitude) + 0.32f)) * 7f;
 			hour = GenDate.HourOfDay(Current.gameInt.tickManager.ticksGameInt, latitude);
