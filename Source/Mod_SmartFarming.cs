@@ -28,7 +28,17 @@ namespace SmartFarming
 		public Mod_SmartFarming(ModContentPack content) : base(content)
 		{
 			base.GetSettings<ModSettings_SmartFarming>();
-			new Harmony("owlchemist.smartfarming").PatchAll(typeof(Mod_SmartFarming).Assembly);
+			ApplyPatches(new Harmony("owlchemist.smartfarming"));
+		}
+
+		//One class at a time, so one failed patch doesn't block the rest
+		static void ApplyPatches(Harmony harmony)
+		{
+			foreach (var type in AccessTools.GetTypesFromAssembly(typeof(Mod_SmartFarming).Assembly))
+			{
+				try { harmony.CreateClassProcessor(type).Patch(); }
+				catch (Exception e) { Log.Error($"[Smart Farming] Patch class {type.Name} failed to apply: {e}"); }
+			}
 		}
 
 		public override void DoSettingsWindowContents(Rect inRect)
